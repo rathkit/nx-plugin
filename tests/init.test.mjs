@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, test } from "node:test";
-import { createWorkspace, packPlugin, rkpBin } from "./helpers/workspace.mjs";
+import { createWorkspace, nxRun, packPlugin, rkpBin } from "./helpers/workspace.mjs";
 
 const require = createRequire(import.meta.url);
 const { addProjectConfiguration, readJson, readNxJson, writeJson } = require("@nx/devkit");
@@ -84,6 +84,29 @@ describe("nx add @rathkit/nx-plugin in a clean workspace", { skip }, () => {
     assert.ok(existsSync(ws.path("apps/web/rathkit.config.mjs")), "the project is opted in");
 
     const build = ws.nx("run", "@ws/web:build");
+    assert.equal(build.status, 0, build.out);
+    assert.ok(readdirDist(ws).length > 0, "first build wrote files");
+  });
+});
+
+// What a new user has: pnpm installs peers by itself, and nothing named @rathkit/pack is there. @rathkit/pack comes from the registry,
+// so this needs no rkp binary of our own.
+describe("nx add @rathkit/nx-plugin in a workspace without @rathkit/pack", () => {
+  test("installs the plugin, lets init add @rathkit/pack@next, and builds with it", () => {
+    const files = {
+      "apps/web/package.json": { name: "@ws/web", version: "1.0.0", private: true, type: "module" },
+      "apps/web/index.html": '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>\n',
+      "apps/web/src/main.ts": 'console.log("first build");\n',
+    };
+    const ws = createWorkspace("add-bare", files, { install: false, pack: false, autoInstallPeers: true });
+    const env = { RATHKIT_PACK_BIN: "" };
+
+    const added = nxRun(ws.root, ["add", `@rathkit/nx-plugin@file:${packPlugin()}`], env);
+    assert.equal(added.status, 0, added.out);
+    const dev = JSON.parse(readFileSync(ws.path("package.json"), "utf8")).devDependencies;
+    assert.equal(dev["@rathkit/pack"], "next", added.out);
+
+    const build = nxRun(ws.root, ["run", "@ws/web:build"], env);
     assert.equal(build.status, 0, build.out);
     assert.ok(readdirDist(ws).length > 0, "first build wrote files");
   });

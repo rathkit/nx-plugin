@@ -1,6 +1,6 @@
 {
   "name": "@rathkit/nx-plugin",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "An Nx plugin for Rathkit Pack (rkp): inferred build, serve and watch tasks, executors, and an init generator (beta)",
   "license": "Apache-2.0",
   "keywords": [
@@ -51,6 +51,11 @@
     "@nx/devkit": "^23.0.0 || ^24.0.0",
     "@rathkit/pack": "*",
     "nx": "^23.0.0 || ^24.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@rathkit/pack": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@nx/devkit": "24.0.6",

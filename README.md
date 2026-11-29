@@ -2,7 +2,7 @@
 
 An [Nx](https://nx.dev) plugin for [Rathkit Pack](https://github.com/rathkit/pack) (`rkp`), a JavaScript and TypeScript bundler written in Rust with zero dependencies.
 
-**Status: beta.** Targets and options can change between 0.x releases. Not published yet.
+**Status: beta.** Targets and options can change between 0.x releases. On npm under the `next` tag.
 
 ## Peer dependencies
 
@@ -16,13 +16,17 @@ dependencies (`pnpm check:zero-deps` enforces it).
 | `@nx/devkit` | the same as `nx` | the generators |
 | `@rathkit/pack` | any (0.x is beta) | the `rkp` program the executors run |
 
+`@rathkit/pack` is an optional peer, so a package manager does not install it by itself (left to itself it would pick the `latest` tag, which
+is not a usable version of Pack). `nx add` adds `@rathkit/pack@next` for you; by hand, name it as below.
+
 ## Install
 
 ```
 nx add @rathkit/nx-plugin
 ```
 
-or by hand: `pnpm add -D @rathkit/nx-plugin @rathkit/pack@next` and add `"@rathkit/nx-plugin"` to `plugins` in `nx.json`.
+or by hand: `pnpm add -D @rathkit/nx-plugin@next @rathkit/pack@next` and add `"@rathkit/nx-plugin"` to `plugins` in `nx.json` (at the root of a
+pnpm workspace, add `-w`).
 
 ## What it does
 

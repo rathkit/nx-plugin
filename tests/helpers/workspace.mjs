@@ -54,18 +54,19 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
  * Creates a workspace. `files` maps paths to text (or to an object, written as JSON).
- * Options: nx (version), nxJson (object), extraDev (more devDependencies), install (false to skip the install of the plugin).
+ * Options: nx (version), nxJson (object), extraDev (more devDependencies), install (false to skip the install of the plugin),
+ * pack (false to leave @rathkit/pack out), autoInstallPeers (true for pnpm's own default, as a new workspace has it).
  */
 export function createWorkspace(name, files, options = {}) {
   const nx = options.nx ?? NX_VERSION;
   const root = join(ensure(cacheRoot), `${name}-nx${nx.replace(/\..*/, "")}`);
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  const dev = { nx, "@nx/devkit": nx, "@rathkit/pack": packSpec, typescript: TYPESCRIPT_VERSION, ...options.extraDev };
+  const dev = { nx, "@nx/devkit": nx, ...(options.pack === false ? {} : { "@rathkit/pack": packSpec }), typescript: TYPESCRIPT_VERSION, ...options.extraDev };
   if (options.install !== false) dev["@rathkit/nx-plugin"] = `file:${packPlugin()}`;
   const all = {
     "package.json": { name: "ws", private: true, version: "0.0.0", devDependencies: dev },
-    "pnpm-workspace.yaml": 'packages: ["apps/*", "libs/*"]\nallowBuilds:\n  nx: false\nstrictDepBuilds: false\nautoInstallPeers: false\n',
+    "pnpm-workspace.yaml": `packages: ["apps/*", "libs/*"]\nallowBuilds:\n  nx: false\nstrictDepBuilds: false\nautoInstallPeers: ${options.autoInstallPeers === true}\n`,
     "nx.json": options.nxJson ?? { plugins: options.install === false ? [] : ["@rathkit/nx-plugin"] },
     ".gitignore": "node_modules\n.nx\ndist\n",
     ...files,

@@ -4,3 +4,7 @@ allowBuilds:
 strictDepBuilds: true
 # Peer dependencies are declared, never auto-installed: the tests install them into each test workspace.
 autoInstallPeers: false
+
+# Our own packages skip the release-age wait, so we can move to a release of ours the day it is made. Everything else still waits.
+minimumReleaseAgeExclude:
+  - '@rathkit/*'

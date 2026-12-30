@@ -45,6 +45,20 @@ pnpm workspace, add `-w`).
 
   A library is not served; `build` and `watch` are inferred, and the apps that use it get `dependsOn: ["^build"]`.
 
+## Generators
+
+| Command | What it makes |
+| --- | --- |
+| `pnpm create nx-workspace acme --preset=@rathkit/nx-plugin@next` | A new workspace with one React application (`--appName`, `--framework=none` for a page and a TypeScript file). |
+| `nx g @rathkit/nx-plugin:application apps/web` | An application: a page, its script and styles, `build` (minified) and `serve` (with hot updates). `--framework=react` (the default) or `none`, `--port`. |
+| `nx g @rathkit/nx-plugin:library libs/ui` | A library: ES module, CommonJS and declaration files. `--publishable` leaves out `"private": true`. |
+| `nx g @rathkit/nx-plugin:configuration my-project` | Lets rkp build a project that is there already (`--library` gives its `package.json` the fields a library needs, if it has none of them). |
+
+A new project is a package of the workspace when the package manager links them (`pnpm-workspace.yaml` or `workspaces`; the folder is added
+to the list if nothing there covers it), and takes the scope of the root `package.json`. An application uses a library after
+`"@acme/ui": "workspace:*"` is among its dependencies. In a workspace that links nothing, the project gets a `project.json`, and a library a line in
+the `paths` of `tsconfig.base.json`. `--name` gives another name, `--dry-run` shows the files without writing them.
+
 ## Targets written by hand
 
 Without the plugin (or to override it), use the executors in a `project.json`. Options are in `src/executors/*/schema.json`; `args` passes any other
@@ -85,7 +99,7 @@ pnpm install
 pnpm check       # zero-deps check and the tests
 ```
 
-The tests build real Nx workspaces in `node_modules/.cache/rathkit-nx-test` (override with `RATHKIT_NX_TEST_DIR`), install `nx` and `@nx/devkit`
+The tests build real Nx workspaces in `.test-workspaces` (override with `RATHKIT_NX_TEST_DIR`), install `nx` and `@nx/devkit`
 from the network, and need an `rkp` program: set `RATHKIT_PACK_BIN` to a release build of `rathkit/pack`
 (`cargo build --release`); without it they are skipped. `RATHKIT_NX_VERSION` picks the Nx version (default 24.0.6); `RATHKIT_PACK_SPEC` picks how `@rathkit/pack` is
 installed into the workspaces (default: the `npm/pack` folder of the checkout).

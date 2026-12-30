@@ -4,6 +4,36 @@
       "factory": "./src/generators/init/generator",
       "schema": "./src/generators/init/schema.json",
       "description": "Register the plugin, add @rathkit/pack and opt projects in to being built with rkp."
+    },
+    "application": {
+      "factory": "./src/generators/application/generator",
+      "schema": "./src/generators/application/schema.json",
+      "description": "Create an application that rkp builds and serves.",
+      "aliases": [
+        "app"
+      ],
+      "x-type": "application"
+    },
+    "library": {
+      "factory": "./src/generators/library/generator",
+      "schema": "./src/generators/library/schema.json",
+      "description": "Create a library that rkp builds: ES module, CommonJS and declaration files.",
+      "aliases": [
+        "lib"
+      ],
+      "x-type": "library"
+    },
+    "configuration": {
+      "factory": "./src/generators/configuration/generator",
+      "schema": "./src/generators/configuration/schema.json",
+      "description": "Let rkp build a project that is there already."
+    },
+    "preset": {
+      "factory": "./src/generators/preset/generator",
+      "schema": "./src/generators/preset/schema.json",
+      "description": "A new workspace with an application, for create-nx-workspace.",
+      "hidden": true,
+      "x-use-standalone-layout": true
     }
   }
 }

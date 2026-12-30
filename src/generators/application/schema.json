@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "$id": "RathkitNxCreateanapplication",
+  "title": "Create an application",
+  "description": "A new application, built and served by rkp.",
+  "type": "object",
+  "properties": {
+    "directory": {
+      "type": "string",
+      "description": "The folder of the new project in the workspace, for example apps/web.",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "Which folder should the project go in?",
+      "x-priority": "important"
+    },
+    "name": {
+      "type": "string",
+      "description": "The name of the project. Default: the last part of the folder. The scope of the workspace's own package is put before it, unless it has one."
+    },
+    "framework": {
+      "type": "string",
+      "description": "What the application starts with: React, or a page and a TypeScript file.",
+      "enum": [
+        "react",
+        "none"
+      ],
+      "default": "react",
+      "x-prompt": {
+        "message": "Which framework should it use?",
+        "type": "list",
+        "items": [
+          {
+            "value": "react",
+            "label": "React"
+          },
+          {
+            "value": "none",
+            "label": "None"
+          }
+        ]
+      }
+    },
+    "port": {
+      "type": "number",
+      "description": "The port of the development server. Default: that of rkp serve."
+    },
+    "skipPackageJson": {
+      "type": "boolean",
+      "description": "Do not add dependencies to package.json.",
+      "default": false
+    },
+    "packVersion": {
+      "type": "string",
+      "description": "The version or tag of @rathkit/pack to add when there is none.",
+      "default": "next"
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the files that change.",
+      "default": false
+    }
+  },
+  "required": [
+    "directory"
+  ],
+  "additionalProperties": false
+}

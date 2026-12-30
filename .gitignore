@@ -5,3 +5,4 @@ dist/
 *.tgz
 .env*
 *:Zone.Identifier
+.test-workspaces

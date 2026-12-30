@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "$id": "RathkitNxCreatealibrary",
+  "title": "Create a library",
+  "description": "A new library: ES module, CommonJS and declaration files, built by rkp.",
+  "type": "object",
+  "properties": {
+    "directory": {
+      "type": "string",
+      "description": "The folder of the new project in the workspace, for example libs/ui.",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "Which folder should the project go in?",
+      "x-priority": "important"
+    },
+    "name": {
+      "type": "string",
+      "description": "The name of the project. Default: the last part of the folder. The scope of the workspace's own package is put before it, unless it has one."
+    },
+    "publishable": {
+      "type": "boolean",
+      "description": "Leave out \"private\": true, so that the package can be published.",
+      "default": false
+    },
+    "skipPackageJson": {
+      "type": "boolean",
+      "description": "Do not add dependencies to package.json.",
+      "default": false
+    },
+    "packVersion": {
+      "type": "string",
+      "description": "The version or tag of @rathkit/pack to add when there is none.",
+      "default": "next"
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the files that change.",
+      "default": false
+    }
+  },
+  "required": [
+    "directory"
+  ],
+  "additionalProperties": false
+}

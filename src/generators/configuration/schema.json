@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "$id": "RathkitNxBuildaprojectwithrkp",
+  "title": "Build a project with rkp",
+  "description": "Lets rkp build a project that is there already.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The project.",
+      "$default": {
+        "$source": "projectName"
+      },
+      "x-prompt": "Which project should rkp build?",
+      "x-priority": "important"
+    },
+    "library": {
+      "type": "boolean",
+      "description": "The project is a library: its package.json gets main, module, types and exports, if it has none of them.",
+      "default": false
+    },
+    "skipPackageJson": {
+      "type": "boolean",
+      "description": "Do not add dependencies to package.json.",
+      "default": false
+    },
+    "packVersion": {
+      "type": "string",
+      "description": "The version or tag of @rathkit/pack to add when there is none.",
+      "default": "next"
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the files that change.",
+      "default": false
+    }
+  },
+  "required": [
+    "project"
+  ],
+  "additionalProperties": false
+}

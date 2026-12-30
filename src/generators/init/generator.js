@@ -1,10 +1,9 @@
 'use strict';
 const { addDependenciesToPackageJson, formatFiles, getProjects, joinPathFragments, readNxJson, updateNxJson } = require('@nx/devkit');
 const { detectEntry } = require('../../lib/entry');
+const { hasConfig, ignore, writeConfig } = require('../../lib/files');
 
 const PLUGIN = '@rathkit/nx-plugin';
-const CONFIG_FILES = ['mjs', 'js', 'cjs'].map((e) => `rathkit.config.${e}`);
-const CONFIG_TEXT = '// Options for rkp (Rathkit Pack), run by Nx through @rathkit/nx-plugin. An empty object takes the defaults.\nexport default {};\n';
 
 function pluginRegistered(nxJson) {
   return (nxJson.plugins ?? []).some((p) => (typeof p === 'string' ? p : p.plugin) === PLUGIN);
@@ -16,7 +15,7 @@ function candidates(tree) {
   for (const [name, config] of getProjects(tree)) {
     if (config.root === '.' || config.root === '') continue;
     if (config.targets?.build) continue;
-    if (CONFIG_FILES.some((f) => tree.exists(joinPathFragments(config.root, f)))) continue;
+    if (hasConfig(tree, config.root)) continue;
     if (detectEntry(config.root, { exists: (rel) => tree.exists(joinPathFragments(config.root, rel)) })) found.push(name);
   }
   return found;
@@ -41,17 +40,12 @@ async function initGenerator(tree, options = {}) {
     for (const name of requested) {
       const config = projects.get(name);
       if (!config) throw new Error(`@rathkit/nx-plugin: there is no project "${name}"`);
-      if (CONFIG_FILES.some((f) => tree.exists(joinPathFragments(config.root, f)))) continue;
-      const file = joinPathFragments(config.root, 'rathkit.config.mjs');
-      tree.write(file, CONFIG_TEXT);
-      created.push(file);
+      if (hasConfig(tree, config.root)) continue;
+      created.push(writeConfig(tree, config.root));
     }
   }
 
-  if (tree.exists('.gitignore')) {
-    const ignore = tree.read('.gitignore', 'utf-8');
-    if (!/^\/?dist\/?$/m.test(ignore)) tree.write('.gitignore', `${ignore.replace(/\n*$/, '\n')}dist\n`);
-  }
+  ignore(tree, 'dist');
 
   if (!options.skipFormat) await formatFiles(tree);
   return task;

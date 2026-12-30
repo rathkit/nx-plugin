@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "$id": "RathkitNxAnewworkspace",
+  "title": "A new workspace",
+  "description": "What create-nx-workspace --preset=@rathkit/nx-plugin makes.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The name of the workspace."
+    },
+    "appName": {
+      "type": "string",
+      "description": "The name of the application.",
+      "default": "web"
+    },
+    "framework": {
+      "type": "string",
+      "description": "What the application starts with: React, or a page and a TypeScript file.",
+      "enum": [
+        "react",
+        "none"
+      ],
+      "default": "react"
+    },
+    "packVersion": {
+      "type": "string",
+      "description": "The version or tag of @rathkit/pack to add when there is none.",
+      "default": "next"
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the files that change.",
+      "default": false
+    }
+  },
+  "required": [],
+  "additionalProperties": true
+}

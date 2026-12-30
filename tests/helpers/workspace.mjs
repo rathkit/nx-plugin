@@ -7,8 +7,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-// Never /tmp (a small tmpfs): the default is inside the repo's own node_modules, ignored by git.
-export const cacheRoot = process.env.RATHKIT_NX_TEST_DIR ?? join(repoRoot, "node_modules/.cache/rathkit-nx-test");
+// Never /tmp (a small tmpfs), and not below a node_modules folder: TypeScript takes the files there for packages and writes no declarations for them.
+export const cacheRoot = process.env.RATHKIT_NX_TEST_DIR ?? join(repoRoot, ".test-workspaces");
 export const TYPESCRIPT_VERSION = process.env.RATHKIT_TYPESCRIPT_VERSION ?? "5.9.3";
 export const NX_VERSION = process.env.RATHKIT_NX_VERSION ?? "24.0.6";
 

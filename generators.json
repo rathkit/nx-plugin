@@ -34,6 +34,11 @@
       "description": "A new workspace with an application, for create-nx-workspace.",
       "hidden": true,
       "x-use-standalone-layout": true
+    },
+    "convert": {
+      "factory": "./src/generators/convert/generator",
+      "schema": "./src/generators/convert/schema.json",
+      "description": "Let rkp do the builds of @nx/vite, @nx/webpack, @nx/rspack and @nx/esbuild."
     }
   }
 }

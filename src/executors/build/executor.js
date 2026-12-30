@@ -2,6 +2,7 @@
 const { buildArgs } = require('../../lib/args');
 const { projectRootOf } = require('../../lib/project');
 const { resolveRkp, runRkp, cleanOutput, writeManifest, typescriptInstalled } = require('../../lib/rkp');
+const { copyAssets } = require('../../lib/assets');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,6 +15,7 @@ async function buildExecutor(options, context) {
   const rkp = resolveRkp({ workspaceRoot: context.root, projectRoot: projectAbs, rkpBin: options.rkpBin });
   if (options.clean !== false && !options.watch) cleanOutput(outputAbs, { workspaceRoot: context.root, projectAbs });
   if (options.library === true) writeManifest(projectAbs, outputAbs);
+  if (options.assets?.length) copyAssets(options.assets, { workspaceRoot: context.root, outputAbs });
   const code = await runRkp(rkp, args, { cwd: projectAbs, env: { ...options.env } });
   return { success: code === 0 };
 }

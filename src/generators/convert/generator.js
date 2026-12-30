@@ -1,15 +1,16 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { formatFiles, getProjects, joinPathFragments, logger, readJson, readNxJson, updateProjectConfiguration } = require('@nx/devkit');
+const { formatFiles, getProjects, joinPathFragments, logger, readJson, readNxJson, readProjectConfiguration, updateProjectConfiguration } = require('@nx/devkit');
 const { buildInputs } = require('../../plugin/create-nodes');
 const { esbuildOptions } = require('../../lib/convert/esbuild');
 const { readConfig, webpackOptions } = require('../../lib/convert/webpack');
-const { readViteConfig, viteOptions, viteServeOptions } = require('../../lib/convert/vite');
+const { federationOptions, sharedPackages } = require('../../lib/convert/federation');
+const { isFederated, readViteConfig, viteOptions, viteServeOptions } = require('../../lib/convert/vite');
 const initGenerator = require('../init/generator');
 
 const BUILDS = { '@nx/vite:build': 'vite', '@nx/webpack:webpack': 'webpack', '@nx/rspack:rspack': 'rspack', '@nx/esbuild:esbuild': 'esbuild' };
-const SERVERS = { '@nx/vite:dev-server': 'vite', '@nx/webpack:dev-server': 'webpack', '@nx/rspack:dev-server': 'rspack' };
+const SERVERS = { '@nx/vite:dev-server': 'vite', '@nx/webpack:dev-server': 'webpack', '@nx/rspack:dev-server': 'rspack', '@nx/react:module-federation-dev-server': 'webpack', '@nx/rspack:module-federation-dev-server': 'rspack' };
 const PLUGINS = { vite: '@nx/vite/plugin', webpack: '@nx/webpack/plugin', rspack: '@nx/rspack/plugin' };
 const EXTENSIONS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'];
 const BUILD = '@rathkit/nx-plugin:build';
@@ -17,9 +18,18 @@ const SERVE = '@rathkit/nx-plugin:serve';
 
 const configFile = (tree, root, tool) => EXTENSIONS.map((e) => joinPathFragments(root, `${tool}.config.${e}`)).find((file) => tree.exists(file));
 
-/** What builds a project: a target with an executor of Nx's, or a config file one of Nx's plugins finds. */
+/** The arguments of a target that runs Vite as a command in the project's folder (as Nx's federation generators write it): `build`, or nothing. */
+function viteCommand(target, root) {
+  const { command, cwd = '.' } = target?.options ?? {};
+  if (target?.executor !== 'nx:run-commands' || typeof command !== 'string' || path.posix.normalize(cwd).replace(/\/$/, '') !== root) return undefined;
+  return /^(?:(?:pnpm(?: exec)?|npx|yarn|bunx) )?vite(?: (build|dev|serve))?$/.exec(command.trim())?.slice(1).map((name) => name ?? '')[0];
+}
+
+/** What builds a project: a target with an executor of Nx's or with Vite's command, or a config file one of Nx's plugins finds. */
 function buildOf(tree, { root, targets = {} }) {
   for (const [name, target] of Object.entries(targets)) if (BUILDS[target.executor]) return { tool: BUILDS[target.executor], name, target };
+  const command = Object.keys(targets).find((name) => viteCommand(targets[name], root) === 'build');
+  if (command) return { tool: 'vite', name: command, serve: Object.keys(targets).filter((name) => ['', 'dev', 'serve'].includes(viteCommand(targets[name], root))) };
   const plugins = readNxJson(tree)?.plugins ?? [];
   for (const [tool, plugin] of Object.entries(PLUGINS)) {
     const entry = plugins.find((p) => (p.plugin ?? p) === plugin);
@@ -60,13 +70,18 @@ async function convertProject(tree, name, project) {
   let serve;
   let configurations;
   let files = {};
+  let remotes = [];
 
   if (tool === 'vite') {
-    const file = found.file ?? target.options?.configFile ?? configFile(tree, root, 'vite');
+    const file = found.file ?? target?.options?.configFile ?? configFile(tree, root, 'vite');
     if (!file) throw new Error(`there is no vite.config file in ${root}`);
     const config = await readViteConfig(path.join(tree.root, file), tree.root);
     build = viteOptions(config, { file, workspaceRoot: tree.root });
     if (!config.build.lib && !config.build.ssr) serve = viteServeOptions(config, { file });
+    if (serve && isFederated(config)) {
+      delete serve.hmr;
+      ctx.note('with module federation a change reloads the page: there are no hot updates');
+    }
     if (target?.options?.outputPath && path.posix.normalize(target.options.outputPath) !== build.outputPath) ctx.note(`the files go to ${build.outputPath}, as "build.outDir" of the config says, and no longer to ${target.options.outputPath}`);
     if (target?.configurations) configurations = Object.fromEntries(Object.entries(target.configurations).map(([key, { mode }]) => [key, mode ? { mode } : {}]));
     if (target?.options?.generatePackageJson) ctx.note('"generatePackageJson" is not done by rkp: no package.json is written to the output folder');
@@ -76,9 +91,34 @@ async function convertProject(tree, name, project) {
     const own = found.file ?? target.options?.webpackConfig ?? target.options?.rspackConfig;
     let options = target?.options ?? {};
     let port;
+    let federation;
+    const federated = {};
     if (own && tree.exists(own)) {
       const read = await readConfig(path.join(tree.root, own));
-      if (read.federation || configFile(tree, root, 'module-federation')) throw new Error('it is a host or a remote of module federation, which this generator does not convert yet');
+      if (read.federation) {
+        const shared = sharedPackages(tree, root);
+        const optionsOf = ({ federation: given }) => {
+          if (given.server) throw new Error('it is rendered on a server with module federation, which rkp does not do');
+          return federationOptions(given, { projects: getProjects(tree), shared, note: ctx.note });
+        };
+        const made = optionsOf(read);
+        const text = json(made.options);
+        remotes = made.hosts;
+        files['module-federation.json'] = text;
+        federation = joinPathFragments(root, 'module-federation.json');
+        ctx.note(`rkp reads the options of module federation from ${federation}, and no longer from the module-federation.config file`);
+        ctx.note('with module federation a change reloads the page: there are no hot updates');
+        // (Nx's generators write a second config for production, with the addresses there.)
+        for (const [key, { webpackConfig, rspackConfig }] of Object.entries(target?.configurations ?? {})) {
+          const other = webpackConfig ?? rspackConfig;
+          if (!other || other === own || !tree.exists(other)) continue;
+          const second = await readConfig(path.join(tree.root, other));
+          const its = second.federation && json(optionsOf(second).options);
+          if (!its || its === text) continue;
+          files[`module-federation.${key}.json`] = its;
+          federated[key] = joinPathFragments(root, `module-federation.${key}.json`);
+        }
+      }
       const app = (read.config.plugins ?? []).find((p) => /^NxApp(?:Webpack|Rspack)Plugin$/.test(p?.constructor?.name));
       if (found.file) {
         if (!app) throw new Error(`${own} does not use Nx's app plugin. rkp may be able to read it as it is: "rkp bundle --config ${path.posix.basename(own)}"`);
@@ -99,6 +139,14 @@ async function convertProject(tree, name, project) {
     };
     ({ build, configurations } = each({ options, configurations: target?.configurations }, convert));
     if (build.entry === 'index.html') serve = { entry: 'index.html', hmr: true, ...(port ? { port } : {}), ...(build.tsconfig ? { tsconfig: build.tsconfig } : {}), ...(build.alias ? { alias: build.alias } : {}) };
+    if (federation) {
+      build.federation = federation;
+      for (const [key, file] of Object.entries(federated)) configurations[key].federation = file;
+      if (serve) {
+        serve.federation = federation;
+        delete serve.hmr;
+      }
+    }
   }
 
   const taken = Object.keys(files).filter((file) => tree.exists(joinPathFragments(root, file)));
@@ -123,12 +171,31 @@ async function convertProject(tree, name, project) {
     const names = found.serve ?? Object.keys(targets).filter((key) => SERVERS[targets[key].executor]);
     for (const key of names) {
       const old = targets[key]?.options ?? {};
-      targets[key] = { executor: SERVE, continuous: true, dependsOn: [`^${found.name}`], options: { ...serve, ...(old.port ? { port: old.port } : {}), ...(old.host && old.host !== 'localhost' ? { host: old.host } : {}) } };
+      const before = targets[key]?.dependsOn ?? [`^${found.name}`];
+      targets[key] = { executor: SERVE, continuous: true, dependsOn: remotes.length ? [...before, { projects: remotes, target: key }] : before, options: { ...serve, ...(old.port ? { port: old.port } : {}), ...(old.host && old.host !== 'localhost' ? { host: old.host } : {}) } };
     }
   }
   updateProjectConfiguration(tree, name, { ...project, targets });
-  return { tool, notes: [...notes] };
+  return { tool, notes: [...notes], remotes };
 }
+
+/** A host starts its remotes: a remote that starts its host too, as Nx writes it, would make a circle. */
+function startOnce(tree, host, remotes) {
+  for (const name of remotes) {
+    const project = readProjectConfiguration(tree, name);
+    let changed = false;
+    for (const target of Object.values(project.targets ?? {})) {
+      const left = target.dependsOn?.filter((other) => typeof other !== 'string' || other.split(':')[0] !== host);
+      if (!left || left.length === target.dependsOn.length) continue;
+      changed = true;
+      if (left.length) target.dependsOn = left;
+      else delete target.dependsOn;
+    }
+    if (changed) updateProjectConfiguration(tree, name, project);
+  }
+}
+
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /** The options of a target and of its configurations, converted. */
 function each(target, convert) {
@@ -164,6 +231,7 @@ async function convertGenerator(tree, options = {}) {
       results[name] = { failed: error.message };
     }
   }
+  for (const [name, { remotes }] of Object.entries(results)) if (remotes?.length) startOnce(tree, name, remotes);
   const converted = Object.values(results).filter((result) => !result.failed).length;
   const install = converted ? await initGenerator(tree, { skipConfig: true, skipFormat: true, skipPackageJson: options.skipPackageJson, packVersion: options.packVersion, keepExistingVersions: true }) : () => {};
   if (!options.skipFormat) await formatFiles(tree);

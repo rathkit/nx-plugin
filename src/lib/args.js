@@ -69,6 +69,7 @@ function buildArgs(command, options, { projectAbs, workspaceRoot }) {
   for (const [k, v] of Object.entries(o.define ?? {})) args.push('--define', `${k}=${v}`);
   for (const [k, v] of Object.entries(o.loader ?? {})) args.push('--loader', `${k}=${v}`);
   for (const [k, v] of Object.entries(o.alias ?? {})) args.push('--alias', `${k}=${v}`);
+  if (o.federation) args.push('--federation', path.resolve(workspaceRoot, o.federation));
   if (o.config) args.push('--config', path.resolve(workspaceRoot, o.config));
   if (o.tsconfig) args.push('--tsconfig', path.resolve(workspaceRoot, o.tsconfig));
   if (o.mode) args.push('--mode', o.mode);

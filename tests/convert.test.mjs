@@ -104,6 +104,21 @@ describe("convert on a tree", () => {
     assert.match(results.shop.notes[0], /apps\/shop\/public now: 2 files/);
   });
 
+  test("@nx/rspack: the same project becomes the same targets", async () => {
+    const files = webpackApp("apps/shop");
+    const converted = async (own) => {
+      const tree = treeOf(own);
+      await convert(tree, quick);
+      return { targets: targetsOf(tree, "shop"), page: tree.read("apps/shop/index.html", "utf8") };
+    };
+    const project = JSON.parse(JSON.stringify(files["apps/shop/project.json"]).replaceAll("@nx/webpack:webpack", "@nx/rspack:rspack").replaceAll("@nx/webpack:", "@nx/rspack:").replaceAll("webpackConfig", "rspackConfig").replaceAll("webpack.config", "rspack.config"));
+    const { "apps/shop/webpack.config.js": config, ...others } = files;
+    const rspack = await converted({ ...others, "apps/shop/project.json": project, "apps/shop/rspack.config.js": config.replace("@nx/webpack", "@nx/rspack") });
+    assert.equal(rspack.targets.build.executor, "@rathkit/nx-plugin:build");
+    assert.equal(rspack.targets.serve.executor, "@rathkit/nx-plugin:serve");
+    assert.match(rspack.page, /<script type="module" src=/);
+    assert.deepEqual(rspack, await converted(files));
+  });
   test("what is not taken over is said", async () => {
     const files = webpackApp("apps/shop", { polyfills: "apps/shop/src/polyfills.ts", scripts: ["old.js"] });
     files["apps/shop/src/environments/environment.ts"] = "export const production = false;\n";

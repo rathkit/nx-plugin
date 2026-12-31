@@ -1,7 +1,7 @@
 {
   "name": "@rathkit/nx-plugin",
-  "version": "0.1.0-beta.2",
-  "description": "An Nx plugin for Rathkit Pack (rkp): inferred build, serve and watch tasks, executors, and an init generator (beta)",
+  "version": "0.2.0-beta.0",
+  "description": "An Nx plugin for Rathkit Pack (rkp): inferred build, serve and watch tasks, executors, and generators for new and existing projects (beta)",
   "license": "Apache-2.0",
   "keywords": [
     "nx",

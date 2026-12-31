@@ -54,8 +54,7 @@
     },
     "packVersion": {
       "type": "string",
-      "description": "The version or tag of @rathkit/pack to add when there is none.",
-      "default": "next"
+      "description": "The version or tag of @rathkit/pack to add when there is none. Default: the version that this plugin was tested with."
     },
     "skipFormat": {
       "type": "boolean",

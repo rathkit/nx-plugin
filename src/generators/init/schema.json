@@ -11,7 +11,7 @@
     },
     "skipConfig": { "type": "boolean", "description": "Do not create rathkit.config.mjs files.", "default": false },
     "skipPackageJson": { "type": "boolean", "description": "Do not add @rathkit/pack to package.json.", "default": false },
-    "packVersion": { "type": "string", "description": "The version or tag of @rathkit/pack to add.", "default": "next" },
+    "packVersion": { "type": "string", "description": "The version or tag of @rathkit/pack to add. Default: the version that this plugin was tested with." },
     "keepExistingVersions": { "type": "boolean", "description": "Keep the version of @rathkit/pack if package.json already has one.", "default": false },
     "skipFormat": { "type": "boolean", "description": "Do not format the files that change.", "default": false }
   },

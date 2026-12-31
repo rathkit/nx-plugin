@@ -292,7 +292,8 @@ describe("converted projects in a real workspace", { skip: rkpBin() ? false : "R
     for (const file of ["host/index.html", "my_shop/index.html", "my_shop/remoteEntry.js"]) assert.ok(existsSync(ws.path("dist/apps", file)), file);
     const text = (dir) => readdirSync(ws.path(dir)).filter((f) => f.endsWith(".js")).map((f) => readFileSync(ws.path(dir, f), "utf8")).join("\n");
     assert.doesNotMatch(text("dist/apps/host"), /from my shop/, "the code of the remote is not in the host, though tsconfig has a path to it");
-    assert.match(text("dist/apps/host"), /https:\/\/shop\.example\.com\/remoteEntry\.js/, "the address of production");
+    const addresses = [...text("dist/apps/host").matchAll(/["'`]([^"'`]*:\/\/[^"'`]*\/remoteEntry\.js)["'`]/g)].map(([, address]) => address.replace("my_shop@", ""));
+    assert.deepEqual([...new Set(addresses)], ["https://shop.example.com/remoteEntry.js"], "the address of production, and no other");
 
     const server = nxBackground(ws.root, ["serve", "host"]);
     try {

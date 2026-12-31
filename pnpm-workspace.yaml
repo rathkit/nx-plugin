@@ -9,6 +9,6 @@ autoInstallPeers: false
 minimumReleaseAgeExclude:
   - '@rathkit/*'
 
-# minimatch 10 has two open advisories (fixed in 11.0.8); only nx pulls it, as a dev tool.
+# minimatch has open advisories below 11.0.25; only nx pulls it, as a dev tool.
 overrides:
-  minimatch: ^11.0.8
+  minimatch: ^11.0.25

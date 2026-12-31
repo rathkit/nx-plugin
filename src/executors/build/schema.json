@@ -168,6 +168,48 @@
         "bundle"
       ],
       "description": "In library mode, whether packages are left out of the bundle. Default: external."
+    },
+    "app": {
+      "type": "boolean",
+      "description": "Build every environment of the Vite config named in \"config\", as vite build does: entries, folders and names are those of the config."
+    },
+    "outputFileName": {
+      "type": "string",
+      "description": "The name of the output file, for one entry in one format. Default: that of the entry, with .js."
+    },
+    "assets": {
+      "type": "array",
+      "description": "Files that are copied to the output folder after the build.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "The folder they are in, from the root of the workspace."
+          },
+          "glob": {
+            "type": "string",
+            "description": "Which files. Default: all.",
+            "default": "**/*"
+          },
+          "output": {
+            "type": "string",
+            "description": "The folder they go to, from the output folder.",
+            "default": "."
+          },
+          "ignore": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Patterns of files to leave out."
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false

@@ -53,11 +53,27 @@ pnpm workspace, add `-w`).
 | `nx g @rathkit/nx-plugin:application apps/web` | An application: a page, its script and styles, `build` (minified) and `serve` (with hot updates). `--framework=react` (the default) or `none`, `--port`. |
 | `nx g @rathkit/nx-plugin:library libs/ui` | A library: ES module, CommonJS and declaration files. `--publishable` leaves out `"private": true`. |
 | `nx g @rathkit/nx-plugin:configuration my-project` | Lets rkp build a project that is there already (`--library` gives its `package.json` the fields a library needs, if it has none of them). |
+| `nx g @rathkit/nx-plugin:convert` | Lets rkp do the builds that `@nx/vite`, `@nx/webpack`, `@nx/rspack` and `@nx/esbuild` do. All such projects, or the one that is named. |
 
 A new project is a package of the workspace when the package manager links them (`pnpm-workspace.yaml` or `workspaces`; the folder is added
 to the list if nothing there covers it), and takes the scope of the root `package.json`. An application uses a library after
 `"@acme/ui": "workspace:*"` is among its dependencies. In a workspace that links nothing, the project gets a `project.json`, and a library a line in
 the `paths` of `tsconfig.base.json`. `--name` gives another name, `--dry-run` shows the files without writing them.
+
+### Converting a workspace
+
+`nx g @rathkit/nx-plugin:convert` finds the projects whose `build` has an executor of those packages, or is inferred by one of their plugins, and
+writes the same build for rkp into the project's own targets: `build`, and `serve` for a page. Output folders, ports, configurations and file names
+with hashes are taken over. No file is removed, so `git diff` shows the whole change.
+
+- **Vite**: rkp goes on reading the `vite.config` file, with its plugins. This needs Pack 0.8 or newer: 0.7 writes nothing for a page that the
+  config does not name.
+- **webpack and rspack**: the options of the target, or of Nx's app plugin in the config file, are taken over. A project with a page gets an
+  `index.html` of its own that names the styles and the script, and the files that go beside the page are copied to `public`.
+- **esbuild**: the options and `esbuildOptions` are taken over.
+
+For each project the generator prints what it did not take over, such as other webpack plugins, `fileReplacements` or `generatePackageJson`. A
+project it cannot convert is left as it was, and the reason is printed; hosts and remotes of module federation are among them.
 
 ## Targets written by hand
 

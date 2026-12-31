@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "$id": "RathkitNxConvert",
+  "title": "Convert builds to rkp",
+  "description": "Lets rkp do the builds that Vite, webpack, rspack and esbuild do through Nx's plugins. The config files stay where they are.",
+  "type": "object",
+  "properties": {
+    "project": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "The projects. Default: all that have such a build.",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "skipPackageJson": {
+      "type": "boolean",
+      "description": "Do not add dependencies to package.json.",
+      "default": false
+    },
+    "packVersion": {
+      "type": "string",
+      "description": "The version or tag of @rathkit/pack to add when there is none.",
+      "default": "next"
+    },
+    "skipFormat": {
+      "type": "boolean",
+      "description": "Do not format the files that change.",
+      "default": false
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

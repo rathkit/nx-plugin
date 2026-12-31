@@ -12,8 +12,11 @@ const list = (value) => (value === undefined || value === null ? [] : [].concat(
 function buildArgs(command, options, { projectAbs, workspaceRoot }) {
   const o = options;
   const library = o.library === true;
-  let entries = list(o.entry);
-  if (entries.length === 0) {
+  // (With `app` the Vite config names the entries and the folders.)
+  const app = command === 'bundle' && o.app === true;
+  if (app && !o.config) throw new Error('@rathkit/nx-plugin: "app" needs a Vite config in "config"');
+  let entries = app ? [] : list(o.entry);
+  if (entries.length === 0 && !app) {
     const found = detectEntry(projectAbs, { library });
     if (!found) {
       throw new Error(
@@ -26,14 +29,18 @@ function buildArgs(command, options, { projectAbs, workspaceRoot }) {
   const outputAbs = path.resolve(workspaceRoot, o.outputPath ?? path.join(path.relative(workspaceRoot, projectAbs), 'dist'));
   const args = [command, ...entries];
 
-  if (command === 'bundle') {
+  if (app) {
+    // (The folder is the config's `build.outDir`. Pack 0.7 does not follow that one, but does follow the command line.)
+    args.push('--app', '--outdir', outputAbs);
+    if (o.watch) args.push('--watch');
+  } else if (command === 'bundle') {
     const requested = list(typeof o.format === 'string' ? o.format.split(',') : o.format);
     const formats = requested.length === 0 && library ? ['esm', 'cjs'] : requested;
     const html = entries.some((e) => e.endsWith('.html'));
     const single = entries.length === 1 && !html && !o.splitting && !library && formats.length <= 1;
     if (single) {
-      const name = path.basename(entries[0]).replace(/\.[^.]+$/, '');
-      args.push('--outfile', path.join(outputAbs, `${name}.js`));
+      const name = o.outputFileName ?? `${path.basename(entries[0]).replace(/\.[^.]+$/, '')}.js`;
+      args.push('--outfile', path.join(outputAbs, name));
     } else {
       args.push('--outdir', outputAbs);
       if (o.splitting || (entries.length > 1 && !html && formats.length <= 1)) args.push('--splitting');

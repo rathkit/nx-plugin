@@ -38,7 +38,7 @@
     "NOTICE"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.5"
   },
   "scripts": {
     "check:zero-deps": "node tools/check-zero-deps.mjs",

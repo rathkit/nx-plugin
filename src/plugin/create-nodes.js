@@ -124,4 +124,4 @@ async function createNodesFunction(configFiles, userOptions, context) {
 
 const createNodes = [CONFIG_GLOB, createNodesFunction];
 
-module.exports = { createNodes, createNodesFunction, CONFIG_GLOB, DEFAULTS };
+module.exports = { buildInputs, createNodes, createNodesFunction, CONFIG_GLOB, DEFAULTS };

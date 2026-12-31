@@ -28,4 +28,7 @@ function viteServeOptions(config, { file }) {
   return { entry: 'index.html', config: file, hmr: true, ...(port ? { port } : {}), ...address, ...(https ? { https: true } : {}) };
 }
 
-module.exports = { readViteConfig, viteOptions, viteServeOptions };
+/** Whether `@module-federation/vite` is among the plugins. */
+const isFederated = (config) => config.plugins.some(({ name }) => /^(?:vite:)?module-federation/.test(name ?? ''));
+
+module.exports = { isFederated, readViteConfig, viteOptions, viteServeOptions };

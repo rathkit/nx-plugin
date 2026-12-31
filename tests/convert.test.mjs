@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
-import { cacheRoot, createWorkspace, rkpBin, sh } from "./helpers/workspace.mjs";
+import { cacheRoot, createWorkspace, freePort, nxBackground, rkpBin, sh, waitFor } from "./helpers/workspace.mjs";
 
 const require = createRequire(import.meta.url);
 const { readJson, readProjectConfiguration } = require("@nx/devkit");
@@ -77,6 +77,30 @@ const nodeApp = (root, options = {}) => ({
   [`${root}/src/main.ts`]: "import { sep } from 'node:path';\nconst say: string = 'api ' + sep.length;\nconsole.log(say);\n",
   [`${root}/src/assets/data.json`]: "{}",
 });
+
+/** A host and a remote as `@nx/react:host` of Nx 23 writes them, with configs in TypeScript. */
+function federated() {
+  const config = (name) => `import { composePlugins, withNx } from '@nx/webpack';\nimport { withModuleFederation } from '@nx/module-federation/webpack';\nimport config from './${name}';\nexport default composePlugins(withNx(), withModuleFederation(config, { dts: false }));\n`;
+  const files = { ...webpackApp("apps/host", { webpackConfig: "apps/host/webpack.config.ts" }), ...webpackApp("apps/my_shop", { webpackConfig: "apps/my_shop/webpack.config.ts" }) };
+  for (const name of ["host", "my_shop"]) {
+    delete files[`apps/${name}/webpack.config.js`];
+    files[`apps/${name}/webpack.config.ts`] = config("module-federation.config");
+    files[`apps/${name}/project.json`].targets.serve.executor = "@nx/react:module-federation-dev-server";
+  }
+  files["apps/host/project.json"].targets.build.configurations.production.webpackConfig = "apps/host/webpack.config.prod.ts";
+  files["apps/my_shop/project.json"].targets.serve.dependsOn = ["host:serve"];
+  files["apps/host/webpack.config.prod.ts"] = config("module-federation.prod");
+  files["apps/host/module-federation.prod.ts"] = "import base from './module-federation.config';\nexport default { ...base, remotes: [['my-shop', 'https://shop.example.com']] };\n";
+  files["apps/host/module-federation.config.ts"] = "import type { ModuleFederationConfig } from '@nx/module-federation';\nconst config: ModuleFederationConfig = { name: 'host', remotes: ['my-shop', ['far', 'https://example.com/far/']], shared: (name, given) => (name === 'left-out' ? false : name === 'react' ? { ...given, eager: true } : undefined), additionalShared: ['extra'] };\nexport default config;\n";
+  files["apps/my_shop/module-federation.config.ts"] = "export default { name: 'my_shop', exposes: { './Module': './src/remote-entry.ts' } };\n";
+  files["apps/host/src/main.ts"] = "import { version } from 'react';\nimport 'left-out';\nimport { ui } from '@ws/ui';\nimport('my-shop/Module').then(({ shop }) => { document.getElementById('root')!.textContent = [ui, version, shop].join(' '); });\n";
+  files["apps/my_shop/src/main.ts"] = "import('./remote-entry');\n";
+  files["apps/my_shop/src/remote-entry.ts"] = "import { version } from 'react';\nexport const shop = 'from my shop ' + version;\n";
+  files["package.json"] = { name: "ws", private: true, dependencies: { react: "19.3.1", "left-out": "1.0.0" } };
+  files["tsconfig.base.json"] = { compilerOptions: { module: "esnext", moduleResolution: "bundler", target: "es2022", paths: { "@ws/ui": ["./libs/ui/src/index.ts"], "my-shop/Module": ["./apps/my_shop/src/remote-entry.ts"] } } };
+  files["libs/ui/src/index.ts"] = "export const ui = 'with ui';\n";
+  return files;
+}
 
 describe("convert on a tree", () => {
   test("@nx/webpack: a page is written, the files beside it go to public, configurations keep what differs", async () => {
@@ -172,10 +196,32 @@ describe("convert on a tree", () => {
     await assert.rejects(convert(tree, { ...quick, project: "shop" }), /"shop" was not converted/);
     await assert.rejects(convert(tree, { ...quick, project: "api" }), /no build with @nx\/vite/);
     await assert.rejects(convert(tree, { ...quick, project: "none" }), /there is no project "none"/);
+  });
 
-    const host = webpackApp("apps/host");
-    host["apps/host/webpack.config.js"] = "const { withModuleFederation } = require('@nx/module-federation/webpack');\nmodule.exports = withModuleFederation({ name: 'host', remotes: [] });\n";
-    assert.match((await convert(treeOf(host), quick)).results.host.failed, /module federation/);
+  test("module federation of Nx 23: the options go to a JSON file, and the host starts its remotes", async () => {
+    const tree = treeOf(federated());
+    const { results } = await convert(tree, quick);
+    assert.equal(results.host.failed ?? results.my_shop.failed, undefined);
+    assert.deepEqual(readJson(tree, "apps/host/module-federation.json"), {
+      name: "host",
+      remotes: { "my-shop": "my_shop@http://localhost:4301/remoteEntry.js", far: "far@https://example.com/far/remoteEntry.js" },
+      shared: { react: { singleton: true, eager: true }, "@ws/ui": { singleton: true }, extra: { singleton: true } },
+      dts: false,
+    });
+    assert.equal(readJson(tree, "apps/host/module-federation.production.json").remotes["my-shop"], "my_shop@https://shop.example.com/remoteEntry.js");
+    assert.deepEqual(readJson(tree, "apps/my_shop/module-federation.json"), { name: "my_shop", filename: "remoteEntry.js", exposes: { "./Module": "./src/remote-entry.ts" }, shared: { react: { singleton: true } }, dts: false });
+    const host = targetsOf(tree, "host");
+    assert.equal(host.build.options.federation, "apps/host/module-federation.json");
+    assert.equal(host.build.configurations.production.federation, "apps/host/module-federation.production.json");
+    assert.equal(host.build.configurations.development.federation, undefined);
+    assert.deepEqual(host.serve.dependsOn, ["^build", { projects: ["my_shop"], target: "serve" }]);
+    assert.deepEqual([host.serve.options.hmr, host.serve.options.federation], [undefined, "apps/host/module-federation.json"]);
+    assert.equal(targetsOf(tree, "my_shop").serve.dependsOn, undefined, "it does not start its host any more");
+    assert.match(results.host.notes.join("\n"), /no longer from the module-federation\.config file[^]*no hot updates/);
+
+    const files = federated();
+    files["apps/host/module-federation.config.ts"] = files["apps/host/module-federation.config.ts"].replace("'my-shop'", "'nowhere'");
+    assert.match((await convert(treeOf(files), quick)).results.host.failed, /its remote "nowhere" is not a project/);
   });
 
   test("a workspace without such builds is not changed", async () => {
@@ -220,5 +266,42 @@ describe("converted projects in a real workspace", { skip: rkpBin() ? false : "R
 
     const second = ws.nx("run-many", "-t", "build");
     assert.match(second.out, /4 out of 4|4\/4 hit/, second.out);
+  });
+
+  test("a federated host and its remote build, and serving the host serves both", async () => {
+    const files = federated();
+    delete files["package.json"];
+    files["apps/host/src/main.ts"] = files["apps/host/src/main.ts"].replace("import 'left-out';\n", "");
+    const [first, second] = [await freePort(), await freePort()];
+    for (const [name, port] of [["host", first], ["my_shop", second]]) {
+      files[`apps/${name}/tsconfig.json`] = { extends: "../../tsconfig.base.json", include: ["src"] };
+      files[`apps/${name}/project.json`].targets.serve.options.port = port;
+    }
+    files["apps/host/module-federation.config.ts"] = files["apps/host/module-federation.config.ts"].replace(", ['far', 'https://example.com/far/']", "").replace(", additionalShared: ['extra']", "");
+    files["libs/ui/project.json"] = { name: "ui", sourceRoot: "libs/ui/src", projectType: "library" };
+    const ws = createWorkspace("convert-federation", files, { extraDev: { react: "19.3.1" } });
+    const made = ws.nx("g", "@rathkit/nx-plugin:convert", "--no-interactive");
+    assert.equal(made.status, 0, made.out);
+    assert.match(made.out, /host: rkp does the build of webpack now/);
+    const options = JSON.parse(readFileSync(ws.path("apps/host/module-federation.json"), "utf8"));
+    assert.deepEqual(options.shared, { "@ws/ui": { singleton: true } }, "the library is shared, and the remote is no library");
+    assert.equal(options.remotes["my-shop"], `my_shop@http://localhost:${second}/remoteEntry.js`);
+
+    const build = ws.nx("run-many", "-t", "build");
+    assert.equal(build.status, 0, build.out);
+    for (const file of ["host/index.html", "my_shop/index.html", "my_shop/remoteEntry.js"]) assert.ok(existsSync(ws.path("dist/apps", file)), file);
+    const text = (dir) => readdirSync(ws.path(dir)).filter((f) => f.endsWith(".js")).map((f) => readFileSync(ws.path(dir, f), "utf8")).join("\n");
+    assert.doesNotMatch(text("dist/apps/host"), /from my shop/, "the code of the remote is not in the host, though tsconfig has a path to it");
+    const addresses = [...text("dist/apps/host").matchAll(/["'`]([^"'`]*:\/\/[^"'`]*\/remoteEntry\.js)["'`]/g)].map(([, address]) => address.replace("my_shop@", ""));
+    assert.deepEqual([...new Set(addresses)], ["https://shop.example.com/remoteEntry.js"], "the address of production, and no other");
+
+    const server = nxBackground(ws.root, ["serve", "host"]);
+    try {
+      const get = async (port, file) => { const answer = await fetch(`http://localhost:${port}/${file}`); return answer.ok && answer.text(); };
+      assert.match(await waitFor(() => get(second, "remoteEntry.js"), { what: `the remote\n${server.output()}` }), /my_shop/);
+      assert.match(await waitFor(() => get(first, ""), { what: "the host" }), /<script type="module"/);
+    } finally {
+      await server.stop();
+    }
   });
 });

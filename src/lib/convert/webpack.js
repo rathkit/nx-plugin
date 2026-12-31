@@ -1,5 +1,6 @@
 'use strict';
 const Module = require('node:module');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const KIT = /^@nx\/(?:webpack|rspack|react|module-federation|angular-rspack)(?:\/|$)/;
@@ -10,18 +11,20 @@ const KIT = /^@nx\/(?:webpack|rspack|react|module-federation|angular-rspack)(?:\
  */
 async function readConfig(file) {
   const seen = { custom: 0 };
-  const plugin = (name) => ({ [name]: class { constructor(options) { this.options = options ?? {}; } } })[name];
+  const plugin = (name) => ({ [name]: class { constructor(options, more) { this.options = options ?? {}; this.more = more; } } })[name];
   const identity = Object.assign((config) => config, { fromNx: true });
   const kit = new Proxy({}, {
     get: (_, name) => {
       if (typeof name !== 'string' || name === '__esModule' || name === 'then') return undefined;
       if (/^[A-Z]/.test(name)) return plugin(name);
       if (name === 'composePlugins' || name === 'composePluginsSync') return (...steps) => { seen.custom += steps.filter((step) => !step?.fromNx).length; return () => ({ composed: true }); };
-      if (/ModuleFederation/.test(name)) seen.federation = true;
+      if (/^withModuleFederation/.test(name)) return (config, more) => { seen.federation = { config, more, server: /SSR/.test(name) }; return identity; };
       return () => identity;
     },
   });
   const load = Module._load;
+  const compiled = compileTypeScript(file);
+  const known = new Set(Object.keys(require.cache));
   const environment = process.env.NODE_ENV;
   Module._load = function (request, ...rest) { return KIT.test(request) ? kit : load.call(this, request, ...rest); };
   process.env.NODE_ENV = 'production';
@@ -32,13 +35,35 @@ async function readConfig(file) {
     if (typeof config === 'function') config = config({ production: true }, { mode: 'production' });
     config = await config;
     if (Array.isArray(config)) throw new Error('it has several configurations');
+    const federated = (config?.plugins ?? []).find((p) => p?.constructor?.name === 'NxModuleFederationPlugin');
+    if (federated) seen.federation = { config: federated.options.config, more: federated.more, server: Boolean(federated.options.isServer) };
     return { config: config ?? {}, ...seen };
   } finally {
     Module._load = load;
-    delete require.cache[file];
+    compiled.restore();
+    for (const name of Object.keys(require.cache)) if (!known.has(name) && !name.includes(`${path.sep}node_modules${path.sep}`)) delete require.cache[name];
     if (environment === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = environment;
   }
+}
+
+/**
+ * Configs in TypeScript are compiled to CommonJS while one is read, by the workspace's own TypeScript: Node would load their imports as ES modules, which
+ * the stand-ins do not reach, and does not find a file that is imported without its extension.
+ */
+function compileTypeScript(file) {
+  const own = {};
+  const restore = () => { for (const [key, handler] of Object.entries(own)) if (handler) Module._extensions[key] = handler; else delete Module._extensions[key]; };
+  if (!/\.[cm]?ts$/.test(file)) return { restore };
+  const ts = require(require.resolve('typescript', { paths: [path.dirname(file)] }));
+  for (const key of ['.ts', '.mts', '.cts']) {
+    own[key] = Module._extensions[key];
+    Module._extensions[key] = (module, name) => {
+      const { outputText } = ts.transpileModule(fs.readFileSync(name, 'utf8'), { fileName: name.replace(/\.[cm]ts$/, '.ts'), compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
+      module._compile(outputText, name, 'commonjs');
+    };
+  }
+  return { restore };
 }
 
 /**

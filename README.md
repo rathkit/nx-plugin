@@ -73,7 +73,19 @@ with hashes are taken over. No file is removed, so `git diff` shows the whole ch
 - **esbuild**: the options and `esbuildOptions` are taken over.
 
 For each project the generator prints what it did not take over, such as other webpack plugins, `fileReplacements` or `generatePackageJson`. A
-project it cannot convert is left as it was, and the reason is printed; hosts and remotes of module federation are among them.
+project it cannot convert is left as it was, and the reason is printed.
+
+### Module federation
+
+Hosts and remotes that Nx's generators made are converted too, and need Pack 0.8 or newer:
+
+- **Nx 24** (`@nx/react:consumer` and `provider`) with the Vite bundler: the options stay in the `vite.config` file. Projects made for rspack or
+  rsbuild are not converted.
+- **Nx 23** (`@nx/react:host` and `remote`), for webpack and rspack: the options of `module-federation.config` and what Nx adds to them (the
+  address of each remote, the packages that are shared) are written to `module-federation.json` in the project, which is what rkp reads from then
+  on. `nx serve` of a host serves its remotes too.
+
+A change reloads the page; there are no hot updates with module federation. Applications that are rendered on a server are not converted.
 
 ## Targets written by hand
 

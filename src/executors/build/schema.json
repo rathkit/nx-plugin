@@ -92,6 +92,10 @@
       },
       "description": "Module name to path."
     },
+    "federation": {
+      "type": "string",
+      "description": "A JSON file with the options of ModuleFederationPlugin, relative to the workspace root. A server with it reloads pages and has no hot updates."
+    },
     "config": {
       "type": "string",
       "description": "A rathkit config file, relative to the workspace root. Default: rathkit.config.* in the project."

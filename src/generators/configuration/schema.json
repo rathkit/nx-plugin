@@ -10,7 +10,8 @@
       "type": "string",
       "description": "The project.",
       "$default": {
-        "$source": "projectName"
+        "$source": "argv",
+        "index": 0
       },
       "x-prompt": "Which project should rkp build?",
       "x-priority": "important"
@@ -27,8 +28,7 @@
     },
     "packVersion": {
       "type": "string",
-      "description": "The version or tag of @rathkit/pack to add when there is none.",
-      "default": "next"
+      "description": "The version or tag of @rathkit/pack to add when there is none. Default: the version that this plugin was tested with."
     },
     "skipFormat": {
       "type": "boolean",

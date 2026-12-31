@@ -34,7 +34,7 @@ describe("application and library on a tree", () => {
     assert.deepEqual(readJson(tree, "package.json").workspaces, ["packages/*", "apps/*"]);
     assert.ok(readJson(tree, "package.json").dependencies.react);
     assert.ok(readJson(tree, "package.json").devDependencies["react-refresh"], "components keep their state when they are edited");
-    assert.equal(readJson(tree, "package.json").devDependencies["@rathkit/pack"], "next");
+    assert.equal(readJson(tree, "package.json").devDependencies["@rathkit/pack"], require("../src/generators/init/generator.js").PACK_VERSION);
     assert.ok(!tree.exists("apps/web/project.json"));
     assert.equal(readJson(tree, "apps/web/tsconfig.json").extends, "../../tsconfig.base.json");
     assert.ok(tree.exists("apps/web/rathkit.config.mjs"));
@@ -165,6 +165,22 @@ describe("generated projects in a real workspace", { skip }, () => {
     assert.match(scripts(ws, "apps/web/dist"), /date-tools/);
     for (const file of ["index.mjs", "index.cjs", "index.d.ts"]) assert.ok(existsSync(ws.path("libs/date-tools/dist", file)), file);
     for (const dir of ["libs/date-tools", "apps/web"]) sh(ws.root, "pnpm", ["exec", "tsc", "--noEmit", "--composite", "false", "--emitDeclarationOnly", "false", "-p", dir]);
+  });
+
+  test("configuration takes the project as its first word, from the root of the workspace", () => {
+    const ws = createWorkspace("configured", {
+      "apps/site/package.json": { name: "site", private: true, type: "module" },
+      "apps/site/index.html": '<!doctype html><html><body><script type="module" src="./src/main.ts"></script></body></html>\n',
+      "apps/site/src/main.ts": 'console.log("configured");\n',
+      "libs/tools/package.json": { name: "tools", version: "1.0.0", type: "module" },
+      "libs/tools/src/index.ts": "export const tools = 1;\n",
+    });
+    generate(ws, "@rathkit/nx-plugin:configuration", "site");
+    generate(ws, "@rathkit/nx-plugin:configuration", "tools", "--library");
+    const build = ws.nx("run-many", "-t", "build");
+    assert.equal(build.status, 0, build.out);
+    assert.match(scripts(ws, "apps/site/dist"), /configured/);
+    assert.ok(existsSync(ws.path("libs/tools/dist/index.mjs")));
   });
 
   test("nothing linked: the application takes the library from its source", () => {

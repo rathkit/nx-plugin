@@ -17,7 +17,8 @@ dependencies (`pnpm check:zero-deps` enforces it).
 | `@rathkit/pack` | any (0.x is beta) | the `rkp` program the executors run |
 
 `@rathkit/pack` is an optional peer, so a package manager does not install it by itself (left to itself it would pick the `latest` tag, which
-is not a usable version of Pack). `nx add` adds `@rathkit/pack@next` for you; by hand, name it as below.
+is not a usable version of Pack). `nx add` and the generators add the Pack version that the plugin was tested with, or a later one
+of its line; by hand, name it as below.
 
 ## Install
 
@@ -25,7 +26,7 @@ is not a usable version of Pack). `nx add` adds `@rathkit/pack@next` for you; by
 nx add @rathkit/nx-plugin
 ```
 
-or by hand: `pnpm add -D @rathkit/nx-plugin@next @rathkit/pack@next` and add `"@rathkit/nx-plugin"` to `plugins` in `nx.json` (at the root of a
+or by hand: `pnpm add -D @rathkit/nx-plugin@next '@rathkit/pack@^0.8.0-beta.0'` and add `"@rathkit/nx-plugin"` to `plugins` in `nx.json` (at the root of a
 pnpm workspace, add `-w`).
 
 ## What it does

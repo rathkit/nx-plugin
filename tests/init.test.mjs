@@ -30,7 +30,7 @@ describe("init generator on a tree", () => {
     await init(tree, { skipFormat: true });
     await init(tree, { skipFormat: true });
     assert.deepEqual(readNxJson(tree).plugins.filter((p) => p === "@rathkit/nx-plugin"), ["@rathkit/nx-plugin"]);
-    assert.equal(readJson(tree, "package.json").devDependencies["@rathkit/pack"], "next");
+    assert.equal(readJson(tree, "package.json").devDependencies["@rathkit/pack"], init.PACK_VERSION);
     assert.ok(tree.exists("apps/web/rathkit.config.mjs"));
     assert.ok(tree.exists("apps/site/rathkit.config.mjs"));
     assert.ok(!tree.exists("apps/old/rathkit.config.mjs"), "a project with its own build target is left alone");
@@ -92,7 +92,7 @@ describe("nx add @rathkit/nx-plugin in a clean workspace", { skip }, () => {
 // What a new user has: pnpm installs peers by itself, and nothing named @rathkit/pack is there. @rathkit/pack comes from the registry,
 // so this needs no rkp binary of our own.
 describe("nx add @rathkit/nx-plugin in a workspace without @rathkit/pack", () => {
-  test("installs the plugin, lets init add @rathkit/pack@next, and builds with it", () => {
+  test("installs the plugin, lets init add @rathkit/pack, and builds with it", () => {
     const files = {
       "apps/web/package.json": { name: "@ws/web", version: "1.0.0", private: true, type: "module" },
       "apps/web/index.html": '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>\n',
@@ -104,7 +104,10 @@ describe("nx add @rathkit/nx-plugin in a workspace without @rathkit/pack", () =>
     const added = nxRun(ws.root, ["add", `@rathkit/nx-plugin@file:${packPlugin()}`], env);
     assert.equal(added.status, 0, added.out);
     const dev = JSON.parse(readFileSync(ws.path("package.json"), "utf8")).devDependencies;
-    assert.equal(dev["@rathkit/pack"], "next", added.out);
+    assert.equal(dev["@rathkit/pack"], init.PACK_VERSION, added.out);
+    // A package manager that holds new versions back must not give an older one than the generators need, as it did for the tag `next`.
+    const [, minor] = JSON.parse(readFileSync(ws.path("node_modules/@rathkit/pack/package.json"), "utf8")).version.split(".");
+    assert.ok(Number(minor) >= Number(init.PACK_VERSION.split(".")[1]), `Pack 0.${minor} is older than ${init.PACK_VERSION}`);
 
     const build = nxRun(ws.root, ["run", "@ws/web:build"], env);
     assert.equal(build.status, 0, build.out);

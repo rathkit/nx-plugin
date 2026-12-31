@@ -4,6 +4,11 @@ const { detectEntry } = require('../../lib/entry');
 const { hasConfig, ignore, writeConfig } = require('../../lib/files');
 
 const PLUGIN = '@rathkit/nx-plugin';
+/**
+ * The Pack a workspace gets: the version this plugin was tested with, or a later one of its line. It is no tag: a package manager that holds new
+ * versions back takes the newest old one for `next`, which can be older than what the generators need.
+ */
+const PACK_VERSION = '^0.8.0-beta.0';
 
 function pluginRegistered(nxJson) {
   return (nxJson.plugins ?? []).some((p) => (typeof p === 'string' ? p : p.plugin) === PLUGIN);
@@ -30,7 +35,7 @@ async function initGenerator(tree, options = {}) {
 
   let task = () => {};
   if (!options.skipPackageJson && tree.exists('package.json')) {
-    task = addDependenciesToPackageJson(tree, {}, { '@rathkit/pack': options.packVersion ?? 'next' }, undefined, options.keepExistingVersions === true);
+    task = addDependenciesToPackageJson(tree, {}, { '@rathkit/pack': options.packVersion ?? PACK_VERSION }, undefined, options.keepExistingVersions === true);
   }
 
   const created = [];
@@ -54,3 +59,4 @@ async function initGenerator(tree, options = {}) {
 module.exports = initGenerator;
 module.exports.default = initGenerator;
 module.exports.initGenerator = initGenerator;
+module.exports.PACK_VERSION = PACK_VERSION;
